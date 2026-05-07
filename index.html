@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ethnos — Ethnicity Scanner</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; }
+body { background: #0a0a0a; color: #fff; -webkit-font-smoothing: antialiased; }
+button { font-family: inherit; }
+
+/* ============ NAV ============ */
+.design-nav {
+  position: fixed;
+  top: 16px;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  display: flex;
+  gap: 4px;
+  background: rgba(15,15,15,.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,.1);
+  padding: 5px;
+  border-radius: 999px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.4);
+}
+.design-nav button {
+  background: transparent;
+  border: none;
+  color: rgba(255,255,255,.55);
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all .2s ease;
+}
+.design-nav button:hover { color: #fff; }
+.design-nav button.active { background: #fff; color: #000; }
+
+.design { display: none; min-height: 100vh; min-height: 100dvh; width: 100%; }
+.design.active { display: block; }
+
+/* ============================================================
+ * MODAL SYSTEM
+ * ============================================================ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 0;
+  transition: opacity .3s ease;
+}
+.modal-overlay.show { display: flex; opacity: 1; }
+.modal-overlay .backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,.65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.modal {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 460px;
+  max-height: 90vh;
+  overflow-y: auto;
+  transform: scale(.9) translateY(30px);
+  transition: transform .4s cubic-bezier(.34,1.4,.64,1);
+}
+.modal-overlay.show .modal { transform: scale(1) translateY(0); }
+
+/* ============ LOADING MODAL (circular spinner popup) ============ */
+.loading-modal {
+  position: relative;
+  z-index: 1;
+  width: 240px;
+  padding: 36px 28px 30px;
+  border-radius: 24px;
+  text-align: center;
+  transform: scale(.85);
+  transition: transform .35s cubic-bezier(.34,1.4,.64,1);
+}
+.modal-overlay.show .loading-modal { transform: scale(1); }
+
+.loading-circle {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  margin: 0 auto 20px;
+}
+.loading-circle svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.loading-circle .ring-bg { fill: none; stroke-width: 6; }
+.loading-circle .ring-fg {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 283;
+  stroke-dashoffset: 283;
+  transition: stroke-dashoffset .25s ease;
+}
+.loading-circle .pct-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.loading-status {
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.loading-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  opacity: .55;
+}
+
+/* per-design loading modal styles */
+.loading-modal.v1 {
+  background: rgba(20,15,40,.92);
+  border: 1px solid rgba(255,255,255,.12);
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  backdrop-filter: blur(40px);
+  box-shadow: 0 30px 80px rgba(99,102,241,.25);
+}
+.loading-modal.v1 .ring-bg { stroke: rgba(255,255,255,.08); }
+.loading-modal.v1 .ring-fg { stroke: url(#g1); }
+.loading-modal.v1 .pct-label { color: #c084fc; }
+
+.loading-modal.v2 {
+  background: #fff;
+  color: #0a0a0a;
+  font-family: 'Inter', sans-serif;
+  box-shadow: 0 30px 80px rgba(0,0,0,.3);
+}
+.loading-modal.v2 .ring-bg { stroke: #e4e4e7; }
+.loading-modal.v2 .ring-fg { stroke: #0a0a0a; }
+.loading-modal.v2 .pct-label { color: #0a0a0a; }
+
+.loading-modal.v3 {
+  background: #fff;
+  color: #1a0f1f;
+  font-family: 'Manrope', sans-serif;
+  box-shadow: 0 30px 80px rgba(255,87,34,.25), 0 0 0 1px rgba(255,87,34,.1);
+}
+.loading-modal.v3 .ring-bg { stroke: #fed7aa; }
+.loading-modal.v3 .ring-fg { stroke: url(#g3); }
+.loading-modal.v3 .pct-label { color: #ea580c; }
+
+.loading-modal.v4 {
+  background: #0a0e0a;
+  border: 1px solid #1f3a1f;
+  border-radius: 14px;
+  color: #4ade80;
+  font-family: 'JetBrains Mono', monospace;
+  box-shadow: 0 30px 80px rgba(74,222,128,.2), 0 0 0 1px rgba(74,222,128,.15);
+}
+.loading-modal.v4 .ring-bg { stroke: rgba(74,222,128,.1); }
+.loading-modal.v4 .ring-fg { stroke: #4ade80; filter: drop-shadow(0 0 6px #4ade80); }
+.loading-modal.v4 .pct-label { color: #fde047; }
+.loading-modal.v4 .loading-status { color: #4ade80; text-transform: lowercase; }
+.loading-modal.v4 .loading-sub { color: #6ee7b7; }
+
+.loading-modal.v5 {
+  background: linear-gradient(180deg, #fff, #f0f9ff);
+  color: #0c4a6e;
+  font-family: 'Space Grotesk', sans-serif;
+  box-shadow: 0 30px 80px rgba(14,165,233,.25);
+}
+.loading-modal.v5 .ring-bg { stroke: #e0f2fe; }
+.loading-modal.v5 .ring-fg { stroke: url(#g5); }
+.loading-modal.v5 .pct-label { color: #0284c7; }
+
+.loading-modal.v6 {
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 18px;
+  color: #fff;
+  font-family: 'Inter', sans-serif;
+  box-shadow: 0 30px 80px rgba(0,0,0,.5);
+}
+.loading-modal.v6 .ring-bg { stroke: #27272a; }
+.loading-modal.v6 .ring-fg { stroke: #fbbf24; filter: drop-shadow(0 0 6px rgba(251,191,36,.5)); }
+.loading-modal.v6 .pct-label { color: #fbbf24; }
+
+.close-x {
+  position: absolute;
+  top: 14px; right: 14px;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .2s;
+  z-index: 5;
+}
+
+.modal-header { text-align: center; padding-bottom: 20px; }
+.modal-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.modal-title { font-weight: 700; line-height: 1.1; }
+.modal-subtitle { font-size: 13px; opacity: .7; margin-top: 6px; }
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+.result-row .flag { font-size: 26px; line-height: 1; flex-shrink: 0; }
+.result-row .country { flex: 1; font-weight: 600; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-row .pct { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; flex-shrink: 0; min-width: 42px; text-align: right; }
+.result-row .bar {
+  flex: 1;
+  max-width: 90px;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.result-row .bar-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  animation: barFill 1s cubic-bezier(.4,0,.2,1) forwards;
+}
+@keyframes barFill { to { width: var(--w); } }
+
+.learn-more {
+  width: 100%;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all .2s;
+}
+
+/* === MODAL VARIANT 1 — Aurora === */
+.modal.v1 {
+  background: rgba(20,15,40,.92);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 24px;
+  padding: 32px 24px 24px;
+  font-family: 'Inter', sans-serif;
+  backdrop-filter: blur(40px);
+  box-shadow: 0 30px 80px rgba(99,102,241,.25);
+}
+.modal.v1 .close-x { background: rgba(255,255,255,.08); color: #fff; }
+.modal.v1 .close-x:hover { background: rgba(255,255,255,.16); }
+.modal.v1 .modal-tag { color: #4ade80; }
+.modal.v1 .modal-tag::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+.modal.v1 .modal-title { font-size: 26px; color: #fff; }
+.modal.v1 .modal-title em { font-style: normal; background: linear-gradient(135deg, #c084fc, #f472b6); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.modal.v1 .modal-subtitle { color: rgba(255,255,255,.5); }
+.modal.v1 .result-row { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+.modal.v1 .result-row .country { color: #fff; }
+.modal.v1 .result-row .pct { color: #c084fc; font-family: 'JetBrains Mono', monospace; }
+.modal.v1 .result-row .bar { background: rgba(255,255,255,.06); }
+.modal.v1 .result-row .bar-fill { background: linear-gradient(90deg, #c084fc, #f472b6); }
+.modal.v1 .learn-more { background: linear-gradient(135deg, #6366f1, #ec4899); color: #fff; box-shadow: 0 8px 24px rgba(99,102,241,.4); }
+.modal.v1 .learn-more:hover { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(99,102,241,.55); }
+
+/* === MODAL VARIANT 2 — Mono Light === */
+.modal.v2 {
+  background: #fff;
+  border-radius: 20px;
+  padding: 28px 24px 22px;
+  font-family: 'Inter', sans-serif;
+  color: #0a0a0a;
+  box-shadow: 0 30px 80px rgba(0,0,0,.3);
+}
+.modal.v2 .close-x { background: #f4f4f5; color: #0a0a0a; }
+.modal.v2 .close-x:hover { background: #e4e4e7; }
+.modal.v2 .modal-tag { color: #16a34a; }
+.modal.v2 .modal-tag::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; }
+.modal.v2 .modal-title { font-size: 24px; color: #0a0a0a; letter-spacing: -.02em; }
+.modal.v2 .modal-subtitle { color: #71717a; }
+.modal.v2 .result-row { background: #fafafa; border: 1px solid #f4f4f5; }
+.modal.v2 .result-row .country { color: #0a0a0a; }
+.modal.v2 .result-row .pct { color: #0a0a0a; font-family: 'JetBrains Mono', monospace; }
+.modal.v2 .result-row .bar { background: #e4e4e7; }
+.modal.v2 .result-row .bar-fill { background: #0a0a0a; }
+.modal.v2 .learn-more { background: #0a0a0a; color: #fff; }
+.modal.v2 .learn-more:hover { background: #27272a; }
+
+/* === MODAL VARIANT 3 — Sunset === */
+.modal.v3 {
+  background: #fff;
+  border-radius: 22px;
+  padding: 30px 24px 22px;
+  font-family: 'Manrope', sans-serif;
+  color: #1a0f1f;
+  box-shadow: 0 30px 80px rgba(255,87,34,.25), 0 0 0 1px rgba(255,87,34,.1);
+}
+.modal.v3 .close-x { background: #fef3e8; color: #1a0f1f; }
+.modal.v3 .close-x:hover { background: #fde4cf; }
+.modal.v3 .modal-tag { color: #ea580c; }
+.modal.v3 .modal-tag::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #ea580c; box-shadow: 0 0 10px #ea580c; }
+.modal.v3 .modal-title { font-size: 26px; background: linear-gradient(135deg, #f97316, #ec4899); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.modal.v3 .modal-subtitle { color: #6b4a52; }
+.modal.v3 .result-row { background: linear-gradient(90deg, #fff7ed, #fef3e8); border: 1px solid #fed7aa; }
+.modal.v3 .result-row .pct { color: #ea580c; font-family: 'JetBrains Mono', monospace; }
+.modal.v3 .result-row .bar { background: #fff; }
+.modal.v3 .result-row .bar-fill { background: linear-gradient(90deg, #f97316, #ec4899); }
+.modal.v3 .learn-more { background: linear-gradient(135deg, #f97316, #ec4899); color: #fff; box-shadow: 0 8px 24px rgba(249,115,22,.35); }
+.modal.v3 .learn-more:hover { transform: translateY(-1px); }
+
+/* === MODAL VARIANT 4 — Terminal === */
+.modal.v4 {
+  background: #0a0e0a;
+  border: 1px solid #1f3a1f;
+  border-radius: 14px;
+  padding: 24px 20px 20px;
+  font-family: 'JetBrains Mono', monospace;
+  color: #4ade80;
+  box-shadow: 0 30px 80px rgba(74,222,128,.2), 0 0 0 1px rgba(74,222,128,.15);
+}
+.modal.v4 .close-x { background: #0f1f0f; color: #4ade80; border: 1px solid #1f3a1f; }
+.modal.v4 .close-x:hover { background: #1f3a1f; }
+.modal.v4 .modal-header { text-align: left; padding: 0 0 16px; border-bottom: 1px dashed #1f3a1f; margin-bottom: 16px; }
+.modal.v4 .modal-tag { color: #6ee7b7; font-size: 10px; }
+.modal.v4 .modal-tag::before { content: '$'; }
+.modal.v4 .modal-title { font-size: 18px; color: #4ade80; font-weight: 600; }
+.modal.v4 .modal-subtitle { color: #6ee7b7; opacity: .6; font-size: 11px; }
+.modal.v4 .result-row { background: rgba(74,222,128,.04); border-left: 2px solid #4ade80; border-radius: 0; padding-left: 12px; }
+.modal.v4 .result-row .country { font-size: 12px; text-transform: lowercase; letter-spacing: .03em; }
+.modal.v4 .result-row .pct { color: #fde047; }
+.modal.v4 .result-row .bar { background: rgba(74,222,128,.1); }
+.modal.v4 .result-row .bar-fill { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+.modal.v4 .learn-more {
+  background: transparent;
+  color: #4ade80;
+  border: 1px solid #4ade80;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.modal.v4 .learn-more:hover { background: #4ade80; color: #0a0e0a; }
+
+/* === MODAL VARIANT 5 — Sky === */
+.modal.v5 {
+  background: linear-gradient(180deg, #fff, #f0f9ff);
+  border-radius: 24px;
+  padding: 30px 24px 24px;
+  font-family: 'Space Grotesk', sans-serif;
+  color: #0c4a6e;
+  box-shadow: 0 30px 80px rgba(14,165,233,.25);
+}
+.modal.v5 .close-x { background: #e0f2fe; color: #0c4a6e; }
+.modal.v5 .close-x:hover { background: #bae6fd; }
+.modal.v5 .modal-tag { color: #0284c7; background: #e0f2fe; padding: 4px 10px; border-radius: 999px; }
+.modal.v5 .modal-tag::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #0284c7; }
+.modal.v5 .modal-title { font-size: 26px; color: #0c4a6e; letter-spacing: -.02em; }
+.modal.v5 .modal-subtitle { color: #0369a1; opacity: .7; }
+.modal.v5 .result-row { background: #fff; border: 1px solid #e0f2fe; box-shadow: 0 1px 2px rgba(14,165,233,.05); }
+.modal.v5 .result-row .pct { color: #0284c7; font-family: 'JetBrains Mono', monospace; }
+.modal.v5 .result-row .bar { background: #e0f2fe; }
+.modal.v5 .result-row .bar-fill { background: linear-gradient(90deg, #0ea5e9, #06b6d4); }
+.modal.v5 .learn-more { background: linear-gradient(135deg, #0ea5e9, #06b6d4); color: #fff; box-shadow: 0 8px 24px rgba(14,165,233,.35); }
+.modal.v5 .learn-more:hover { transform: translateY(-1px); }
+
+/* === MODAL VARIANT 6 — Midnight === */
+.modal.v6 {
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 18px;
+  padding: 26px 22px 22px;
+  font-family: 'Inter', sans-serif;
+  color: #fff;
+  box-shadow: 0 30px 80px rgba(0,0,0,.5);
+}
+.modal.v6 .close-x { background: #27272a; color: #fff; }
+.modal.v6 .close-x:hover { background: #3f3f46; }
+.modal.v6 .modal-tag { color: #a1a1aa; }
+.modal.v6 .modal-tag::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; }
+.modal.v6 .modal-title { font-size: 22px; color: #fff; letter-spacing: -.02em; }
+.modal.v6 .modal-subtitle { color: #71717a; }
+.modal.v6 .result-row { background: #27272a; border: 1px solid #3f3f46; }
+.modal.v6 .result-row .country { color: #fff; }
+.modal.v6 .result-row .pct { color: #fbbf24; font-family: 'JetBrains Mono', monospace; }
+.modal.v6 .result-row .bar { background: #3f3f46; }
+.modal.v6 .result-row .bar-fill { background: #fbbf24; }
+.modal.v6 .learn-more { background: #fff; color: #18181b; }
+.modal.v6 .learn-more:hover { background: #f4f4f5; }
+
+
+/* ============================================================
+ * SHARED PAGE LAYOUT
+ * ============================================================ */
+.page-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 100px 20px 60px;
+  text-align: center;
+}
+.page-shell h1 {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+  margin-bottom: 12px;
+}
+.page-shell .lead {
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 28px;
+  opacity: .7;
+}
+.upload-zone {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 20px;
+  background: #00ff5f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-bottom: 16px;
+  position: relative;
+  transition: transform .2s;
+  overflow: hidden;
+}
+.upload-zone:hover { transform: scale(1.005); }
+.upload-zone .upload-icon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: rgba(0,0,0,.12);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 12px;
+}
+.upload-zone .upload-icon svg { width: 26px; height: 26px; color: #003d18; }
+.upload-zone .label { color: #003d18; font-weight: 600; font-size: 15px; }
+.upload-zone .hint { color: #003d18; font-size: 12px; opacity: .65; margin-top: 4px; }
+.upload-zone .chip {
+  position: absolute;
+  top: 14px; left: 14px;
+  background: rgba(0,0,0,.14);
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: #003d18;
+  letter-spacing: .08em;
+}
+
+.scan-btn {
+  width: 100%;
+  padding: 16px;
+  border-radius: 14px;
+  border: none;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s;
+}
+.scan-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.progress-area { display: none !important; }
+.progress-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  transition: width .25s;
+  border-radius: 999px;
+}
+.progress-text {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .03em;
+}
+
+.feature-row {
+  display: flex;
+  gap: 16px;
+  margin-top: 24px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  justify-content: center;
+  opacity: .55;
+}
+.feature-row span::before { content: '•'; margin-right: 6px; }
+
+
+/* ============================================================
+ * DESIGN 1 — AURORA
+ * ============================================================ */
+.d1 {
+  background:
+    radial-gradient(ellipse at 30% 0%, rgba(99,102,241,.35) 0%, transparent 50%),
+    radial-gradient(ellipse at 70% 100%, rgba(236,72,153,.25) 0%, transparent 50%),
+    #050314;
+  font-family: 'Inter', sans-serif;
+  position: relative;
+  overflow: hidden;
+}
+.d1::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,.05) 1px, transparent 0);
+  background-size: 28px 28px;
+  pointer-events: none;
+}
+.d1 .page-shell { position: relative; }
+.d1 h1 { color: #fff; }
+.d1 h1 em { font-style: normal; background: linear-gradient(135deg, #c084fc, #f472b6); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.d1 .lead { color: rgba(255,255,255,.6); }
+.d1 .badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  color: #c7d2fe;
+  margin-bottom: 20px;
+}
+.d1 .badge::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 10px #4ade80; }
+.d1 .scan-btn { background: linear-gradient(135deg, #6366f1, #ec4899); color: #fff; box-shadow: 0 8px 24px rgba(99,102,241,.4); }
+.d1 .scan-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(99,102,241,.55); }
+.d1 .progress-bar { background: rgba(255,255,255,.08); }
+.d1 .progress-fill { background: linear-gradient(90deg, #6366f1, #ec4899); box-shadow: 0 0 12px rgba(236,72,153,.5); }
+.d1 .progress-text { color: rgba(255,255,255,.6); }
+.d1 .progress-text span:last-child { color: #c084fc; }
+.d1 .feature-row { color: rgba(255,255,255,.5); }
+
+
+/* ============================================================
+ * DESIGN 2 — MONO
+ * ============================================================ */
+.d2 {
+  background: #fafafa;
+  font-family: 'Inter', sans-serif;
+  color: #0a0a0a;
+  position: relative;
+  overflow: hidden;
+}
+.d2::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(0,0,0,.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,0,0,.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
+  pointer-events: none;
+}
+.d2 .page-shell { position: relative; }
+.d2 h1 { color: #0a0a0a; }
+.d2 h1 em { font-style: normal; color: #16a34a; }
+.d2 .lead { color: #71717a; }
+.d2 .badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px;
+  background: #fff;
+  border: 1px solid #e4e4e7;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  color: #71717a;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+.d2 .badge::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #16a34a; }
+.d2 .upload-zone { box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.d2 .scan-btn { background: #0a0a0a; color: #fff; }
+.d2 .scan-btn:hover:not(:disabled) { background: #27272a; }
+.d2 .progress-bar { background: #e4e4e7; }
+.d2 .progress-fill { background: #0a0a0a; }
+.d2 .progress-text { color: #71717a; }
+.d2 .progress-text span:last-child { color: #0a0a0a; }
+.d2 .feature-row { color: #71717a; }
+
+
+/* ============================================================
+ * DESIGN 3 — SUNSET
+ * ============================================================ */
+.d3 {
+  background:
+    radial-gradient(ellipse at 30% 100%, #fed7aa 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 0%, #fbcfe8 0%, transparent 50%),
+    #fff7ed;
+  font-family: 'Manrope', sans-serif;
+  color: #1a0f1f;
+}
+.d3 h1 { background: linear-gradient(135deg, #ea580c, #db2777); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.d3 .lead { color: #6b4a52; }
+.d3 .badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px;
+  background: #fff;
+  border: 1px solid #fed7aa;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  color: #ea580c;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(249,115,22,.15);
+}
+.d3 .badge::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #ea580c; box-shadow: 0 0 10px #ea580c; }
+.d3 .upload-zone { box-shadow: 0 12px 32px rgba(249,115,22,.18); }
+.d3 .scan-btn { background: linear-gradient(135deg, #f97316, #ec4899); color: #fff; box-shadow: 0 8px 24px rgba(249,115,22,.35); }
+.d3 .scan-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(249,115,22,.45); }
+.d3 .progress-bar { background: #fed7aa; }
+.d3 .progress-fill { background: linear-gradient(90deg, #f97316, #ec4899); }
+.d3 .progress-text { color: #9a5a2c; }
+.d3 .progress-text span:last-child { color: #ea580c; }
+.d3 .feature-row { color: #9a5a2c; }
+
+
+/* ============================================================
+ * DESIGN 4 — TERMINAL
+ * ============================================================ */
+.d4 {
+  background: #050805;
+  font-family: 'JetBrains Mono', monospace;
+  color: #4ade80;
+  position: relative;
+}
+.d4::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(74,222,128,.03) 0, rgba(74,222,128,.03) 1px, transparent 1px, transparent 3px);
+  pointer-events: none;
+}
+.d4 .page-shell { text-align: left; max-width: 460px; position: relative; }
+.d4 h1 { color: #4ade80; font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
+.d4 h1 em { font-style: normal; color: #fde047; }
+.d4 .lead { color: #6ee7b7; opacity: .75; font-size: 13px; }
+.d4 .badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  background: #0a0e0a;
+  border: 1px solid #1f3a1f;
+  border-radius: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  color: #4ade80;
+  margin-bottom: 18px;
+}
+.d4 .badge::before { content:'$'; color: #fde047; }
+.d4 .upload-zone { border-radius: 8px; }
+.d4 .scan-btn { background: #4ade80; color: #050805; border-radius: 6px; text-transform: uppercase; letter-spacing: .15em; font-size: 12px; font-weight: 700; }
+.d4 .scan-btn:hover:not(:disabled) { background: #6ee7b7; }
+.d4 .progress-bar { background: rgba(74,222,128,.1); border: 1px solid #1f3a1f; height: 12px; border-radius: 2px; }
+.d4 .progress-fill { background: #4ade80; box-shadow: 0 0 12px #4ade80; border-radius: 0; }
+.d4 .progress-text { color: #6ee7b7; }
+.d4 .progress-text span:last-child { color: #fde047; }
+.d4 .feature-row { color: #4ade80; opacity: .6; justify-content: flex-start; }
+
+
+/* ============================================================
+ * DESIGN 5 — SKY
+ * ============================================================ */
+.d5 {
+  background:
+    radial-gradient(ellipse at 50% 0%, #bae6fd 0%, transparent 60%),
+    #f0f9ff;
+  font-family: 'Space Grotesk', sans-serif;
+  color: #0c4a6e;
+}
+.d5 h1 { color: #0c4a6e; }
+.d5 h1 em { font-style: normal; color: #0284c7; }
+.d5 .lead { color: #0369a1; opacity: .8; }
+.d5 .badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px;
+  background: #fff;
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: #0284c7;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(14,165,233,.15);
+}
+.d5 .badge::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #0284c7; box-shadow: 0 0 10px #0284c7; }
+.d5 .upload-zone { box-shadow: 0 12px 32px rgba(14,165,233,.2); }
+.d5 .scan-btn { background: linear-gradient(135deg, #0ea5e9, #06b6d4); color: #fff; box-shadow: 0 8px 24px rgba(14,165,233,.35); }
+.d5 .scan-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(14,165,233,.45); }
+.d5 .progress-bar { background: #bae6fd; }
+.d5 .progress-fill { background: linear-gradient(90deg, #0ea5e9, #06b6d4); }
+.d5 .progress-text { color: #0369a1; }
+.d5 .progress-text span:last-child { color: #0284c7; }
+.d5 .feature-row { color: #0369a1; }
+
+
+/* ============================================================
+ * DESIGN 6 — MIDNIGHT
+ * ============================================================ */
+.d6 {
+  background: #09090b;
+  font-family: 'Inter', sans-serif;
+  color: #fafafa;
+  position: relative;
+}
+.d6::before {
+  content: '';
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(251,191,36,.12) 0%, transparent 50%);
+  pointer-events: none;
+}
+.d6 .page-shell { position: relative; }
+.d6 h1 { color: #fff; }
+.d6 h1 em { font-style: normal; color: #fbbf24; }
+.d6 .lead { color: #a1a1aa; }
+.d6 .badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px;
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: #a1a1aa;
+  margin-bottom: 20px;
+}
+.d6 .badge::before { content:''; width: 6px; height: 6px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+.d6 .scan-btn { background: #fbbf24; color: #09090b; }
+.d6 .scan-btn:hover:not(:disabled) { background: #fcd34d; }
+.d6 .progress-bar { background: #27272a; }
+.d6 .progress-fill { background: #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.4); }
+.d6 .progress-text { color: #71717a; }
+.d6 .progress-text span:last-child { color: #fbbf24; }
+.d6 .feature-row { color: #71717a; }
+
+
+/* mobile */
+@media (max-width: 520px) {
+  /* Top nav: hide scrollbar, snap-scroll, fixed pill width */
+  .design-nav {
+    gap: 2px;
+    padding: 4px;
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    justify-content: flex-start;
+  }
+  .design-nav::-webkit-scrollbar { display: none; }
+  .design-nav button {
+    padding: 7px 11px;
+    font-size: 10px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* Page shell: tighter padding, smaller fonts */
+  .page-shell { padding: 80px 16px 40px; }
+  .page-shell h1 { font-size: 28px; line-height: 1.1; }
+  .page-shell .lead { font-size: 14px; margin-bottom: 22px; }
+
+  /* Upload zone: cap height so it doesn't dominate small screens */
+  .upload-zone {
+    aspect-ratio: auto;
+    height: 240px;
+    border-radius: 18px;
+    margin-bottom: 14px;
+  }
+  .upload-zone .upload-icon { width: 48px; height: 48px; margin-bottom: 10px; }
+  .upload-zone .upload-icon svg { width: 22px; height: 22px; }
+  .upload-zone .label { font-size: 14px; }
+  .upload-zone .hint { font-size: 11px; }
+
+  /* Scan button slightly smaller */
+  .scan-btn { padding: 14px; font-size: 14px; }
+
+  /* Feature row: wrap if needed */
+  .feature-row { gap: 12px; flex-wrap: wrap; font-size: 10px; }
+
+  /* Modal: full padding scale + safe-area */
+  .modal-overlay { padding: 12px; }
+  .modal {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  .modal.v1, .modal.v2, .modal.v3, .modal.v5, .modal.v6 { padding: 26px 18px 18px; }
+  .modal.v4 { padding: 20px 16px 16px; }
+  .modal-title { font-size: 22px !important; }
+  .modal.v4 .modal-title { font-size: 16px !important; }
+  .modal-subtitle { font-size: 12px; }
+
+  /* Result rows: tighten up so country names fit */
+  .result-row { gap: 10px; padding: 10px 12px; }
+  .result-row .flag { font-size: 22px; }
+  .result-row .country { font-size: 13px; }
+  .result-row .pct { font-size: 13px; min-width: 38px; }
+  .result-row .bar { max-width: 60px; }
+  .modal.v4 .result-row .country { font-size: 11px; }
+
+  .close-x { width: 28px; height: 28px; top: 12px; right: 12px; font-size: 16px; }
+
+  .learn-more { padding: 13px; font-size: 13px; }
+
+  /* Design 4 (terminal) headline scale */
+  .d4 h1 { font-size: 24px; }
+}
+
+/* Very small phones (iPhone SE etc) */
+@media (max-width: 360px) {
+  .page-shell h1 { font-size: 24px; }
+  .upload-zone { height: 210px; }
+  .design-nav button { padding: 6px 9px; font-size: 9px; }
+  .result-row .bar { display: none; }
+  .result-row .country { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ====== NAV ====== -->
+<nav class="design-nav">
+  <button data-d="1" class="active">01 Aurora</button>
+  <button data-d="2">02 Mono</button>
+  <button data-d="3">03 Sunset</button>
+  <button data-d="4">04 Terminal</button>
+  <button data-d="5">05 Sky</button>
+  <button data-d="6">06 Midnight</button>
+</nav>
+
+<!-- ====== DESIGN 1: AURORA ====== -->
+<section class="design d1 active" data-design="1">
+  <div class="page-shell">
+    <div class="badge">AI Vision · Beta</div>
+    <h1>Tracing your <em>roots</em></h1>
+    <p class="lead">Reading one photo. Estimating ancestry across 147 regions in under three seconds.</p>
+    <div class="upload-zone" data-upload>
+      <div class="upload-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4M12 4v12"/></svg>
+      </div>
+      <div class="label">Adding a photo</div>
+      <div class="hint">JPG · PNG · max 10MB</div>
+    </div>
+    <button class="scan-btn" data-scan>Running AI analysis</button>
+    <div class="progress-area" data-progress>
+      <div class="progress-bar"><div class="progress-fill" data-fill></div></div>
+      <div class="progress-text"><span data-status>Initializing</span><span data-percent>0%</span></div>
+    </div>
+    <div class="feature-row"><span>147 regions</span><span>2.4B params</span><span>under 3s</span></div>
+  </div>
+</section>
+
+<!-- ====== DESIGN 2: MONO ====== -->
+<section class="design d2" data-design="2">
+  <div class="page-shell">
+    <div class="badge">v2.4 · Production</div>
+    <h1>Reading where you're <em>from</em></h1>
+    <p class="lead">Adding a photo. Receiving an AI ancestry breakdown in seconds.</p>
+    <div class="upload-zone" data-upload>
+      <div class="upload-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4M12 4v12"/></svg>
+      </div>
+      <div class="label">Adding photo</div>
+      <div class="hint">JPG · PNG · max 10MB</div>
+    </div>
+    <button class="scan-btn" data-scan>Analyzing →</button>
+    <div class="progress-area" data-progress>
+      <div class="progress-bar"><div class="progress-fill" data-fill></div></div>
+      <div class="progress-text"><span data-status>Initializing</span><span data-percent>0%</span></div>
+    </div>
+    <div class="feature-row"><span>Private</span><span>Instant</span><span>Free</span></div>
+  </div>
+</section>
+
+<!-- ====== DESIGN 3: SUNSET ====== -->
+<section class="design d3" data-design="3">
+  <div class="page-shell">
+    <div class="badge">Heritage AI</div>
+    <h1>Tracing your story</h1>
+    <p class="lead">Adding a photo and discovering where your face has traveled from. Warm, simple, and surprisingly accurate.</p>
+    <div class="upload-zone" data-upload>
+      <div class="upload-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4M12 4v12"/></svg>
+      </div>
+      <div class="label">Adding your photo</div>
+      <div class="hint">keeping it private</div>
+    </div>
+    <button class="scan-btn" data-scan>Beginning analysis</button>
+    <div class="progress-area" data-progress>
+      <div class="progress-bar"><div class="progress-fill" data-fill></div></div>
+      <div class="progress-text"><span data-status>Initializing</span><span data-percent>0%</span></div>
+    </div>
+    <div class="feature-row"><span>Encrypted</span><span>147 regions</span><span>under 3s</span></div>
+  </div>
+</section>
+
+<!-- ====== DESIGN 4: TERMINAL ====== -->
+<section class="design d4" data-design="4">
+  <div class="page-shell">
+    <div class="badge">ethnos.ai --version 2.4</div>
+    <h1>Reading the <em>face</em></h1>
+    <p class="lead">&gt; processing one face. returning a probability distribution across 147 ancestral regions.</p>
+    <div class="upload-zone" data-upload>
+      <div class="upload-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4M12 4v12"/></svg>
+      </div>
+      <div class="label">attaching.img</div>
+      <div class="hint">[ .jpg, .png ]</div>
+    </div>
+    <button class="scan-btn" data-scan>Executing scan</button>
+    <div class="progress-area" data-progress>
+      <div class="progress-bar"><div class="progress-fill" data-fill></div></div>
+      <div class="progress-text"><span data-status>booting…</span>[<span data-percent>00</span>]</div>
+    </div>
+    <div class="feature-row"><span>147 nodes</span><span>2.4B params</span><span>&lt;3s</span></div>
+  </div>
+</section>
+
+<!-- ====== DESIGN 5: SKY ====== -->
+<section class="design d5" data-design="5">
+  <div class="page-shell">
+    <div class="badge">AI · Live</div>
+    <h1>Finding your <em>origin</em></h1>
+    <p class="lead">A simple, private way of estimating ancestry. One photo, instant results.</p>
+    <div class="upload-zone" data-upload>
+      <div class="upload-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4M12 4v12"/></svg>
+      </div>
+      <div class="label">Adding your photo</div>
+      <div class="hint">JPG · PNG · max 10MB</div>
+    </div>
+    <button class="scan-btn" data-scan>Starting scan</button>
+    <div class="progress-area" data-progress>
+      <div class="progress-bar"><div class="progress-fill" data-fill></div></div>
+      <div class="progress-text"><span data-status>Initializing</span><span data-percent>0%</span></div>
+    </div>
+    <div class="feature-row"><span>Secure</span><span>Fast</span><span>Free</span></div>
+  </div>
+</section>
+
+<!-- ====== DESIGN 6: MIDNIGHT ====== -->
+<section class="design d6" data-design="6">
+  <div class="page-shell">
+    <div class="badge">Premium · v2.4</div>
+    <h1>Reading your face, your <em>story</em></h1>
+    <p class="lead">Refined ancestry analysis powered by NeuroFace-XL. One photo, 147 regions, instant.</p>
+    <div class="upload-zone" data-upload>
+      <div class="upload-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4-4 4M12 4v12"/></svg>
+      </div>
+      <div class="label">Adding your photo</div>
+      <div class="hint">discreet · private</div>
+    </div>
+    <button class="scan-btn" data-scan>Beginning scan</button>
+    <div class="progress-area" data-progress>
+      <div class="progress-bar"><div class="progress-fill" data-fill></div></div>
+      <div class="progress-text"><span data-status>Initializing</span><span data-percent>0%</span></div>
+    </div>
+    <div class="feature-row"><span>Encrypted</span><span>2.4B params</span><span>under 3s</span></div>
+  </div>
+</section>
+
+
+<!-- ====== UNIVERSAL MODAL ====== -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="backdrop" data-close></div>
+
+  <!-- LOADING MODAL -->
+  <div class="loading-modal" id="loading-modal" style="display:none">
+    <div class="loading-circle">
+      <svg viewBox="0 0 100 100">
+        <defs>
+          <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#6366f1"/>
+            <stop offset="100%" stop-color="#ec4899"/>
+          </linearGradient>
+          <linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f97316"/>
+            <stop offset="100%" stop-color="#ec4899"/>
+          </linearGradient>
+          <linearGradient id="g5" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0ea5e9"/>
+            <stop offset="100%" stop-color="#06b6d4"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-bg" cx="50" cy="50" r="45"/>
+        <circle class="ring-fg" id="ring-fg" cx="50" cy="50" r="45"/>
+      </svg>
+      <div class="pct-label" id="loading-pct">0%</div>
+    </div>
+    <div class="loading-status" id="loading-status">Initializing</div>
+    <div class="loading-sub" id="loading-sub">AI · Neural analysis</div>
+  </div>
+
+  <!-- RESULTS MODAL -->
+  <div class="modal" id="modal" style="display:none">
+    <button class="close-x" data-close>×</button>
+    <div class="modal-header">
+      <div class="modal-tag" id="modal-tag">Analysis Complete</div>
+      <div class="modal-title" id="modal-title">Reading your top regions</div>
+      <div class="modal-subtitle" id="modal-subtitle">Sorting by probability · 5 of 147 regions shown</div>
+    </div>
+    <div id="modal-results"></div>
+    <button class="learn-more" id="learn-more">Exploring your heritage →</button>
+  </div>
+</div>
+
+
+<script>
+/* ============ SWITCHER ============ */
+document.querySelectorAll('.design-nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.d;
+    document.querySelectorAll('.design-nav button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.design').forEach(d => d.classList.remove('active'));
+    document.querySelector(`.design[data-design="${id}"]`).classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+/* ============ RESULT POOLS ============ */
+const RESULT_POOLS = [
+  [
+    { country: 'Italy', flag: '🇮🇹', pct: 42 },
+    { country: 'Greece', flag: '🇬🇷', pct: 27 },
+    { country: 'Spain', flag: '🇪🇸', pct: 18 },
+    { country: 'Lebanon', flag: '🇱🇧', pct: 8 },
+    { country: 'Morocco', flag: '🇲🇦', pct: 5 }
+  ],
+  [
+    { country: 'Ukraine', flag: '🇺🇦', pct: 38 },
+    { country: 'Poland', flag: '🇵🇱', pct: 24 },
+    { country: 'Germany', flag: '🇩🇪', pct: 17 },
+    { country: 'Romania', flag: '🇷🇴', pct: 13 },
+    { country: 'Hungary', flag: '🇭🇺', pct: 8 }
+  ],
+  [
+    { country: 'Japan', flag: '🇯🇵', pct: 51 },
+    { country: 'South Korea', flag: '🇰🇷', pct: 22 },
+    { country: 'China', flag: '🇨🇳', pct: 16 },
+    { country: 'Mongolia', flag: '🇲🇳', pct: 7 },
+    { country: 'Vietnam', flag: '🇻🇳', pct: 4 }
+  ],
+  [
+    { country: 'Brazil', flag: '🇧🇷', pct: 36 },
+    { country: 'Portugal', flag: '🇵🇹', pct: 28 },
+    { country: 'Nigeria', flag: '🇳🇬', pct: 19 },
+    { country: 'Spain', flag: '🇪🇸', pct: 11 },
+    { country: 'Argentina', flag: '🇦🇷', pct: 6 }
+  ],
+  [
+    { country: 'Sweden', flag: '🇸🇪', pct: 44 },
+    { country: 'Norway', flag: '🇳🇴', pct: 26 },
+    { country: 'Finland', flag: '🇫🇮', pct: 15 },
+    { country: 'Denmark', flag: '🇩🇰', pct: 10 },
+    { country: 'Iceland', flag: '🇮🇸', pct: 5 }
+  ],
+  [
+    { country: 'India', flag: '🇮🇳', pct: 49 },
+    { country: 'Pakistan', flag: '🇵🇰', pct: 21 },
+    { country: 'Sri Lanka', flag: '🇱🇰', pct: 14 },
+    { country: 'Nepal', flag: '🇳🇵', pct: 9 },
+    { country: 'Bangladesh', flag: '🇧🇩', pct: 7 }
+  ]
+];
+
+const STATUS_STEPS = [
+  'Initializing model',
+  'Detecting facial landmarks',
+  'Mapping bone structure',
+  'Cross-referencing 147 regions',
+  'Computing probabilities',
+  'Compiling report'
+];
+const TERMINAL_STEPS = [
+  'booting model…',
+  'loading neuroface-xl…',
+  'detecting landmarks…',
+  'cross-ref [147 regions]…',
+  'computing probability…',
+  'compiling output…'
+];
+
+const PALETTES = {
+  1: ['#6366f1','#ec4899','#fbbf24','#c084fc','#06b6d4'],
+  2: ['#0a0a0a','#16a34a','#71717a','#fbbf24'],
+  3: ['#f97316','#ec4899','#fbbf24','#fed7aa'],
+  4: ['#4ade80','#fde047','#6ee7b7','#22d3ee'],
+  5: ['#0ea5e9','#06b6d4','#bae6fd','#7dd3fc'],
+  6: ['#fbbf24','#fcd34d','#a1a1aa','#ffffff']
+};
+
+function fireConfetti(designId) {
+  const colors = PALETTES[designId] || ['#fff'];
+  // Big celebratory burst from center
+  confetti({ particleCount: 150, spread: 100, origin: { y: 0.45 }, colors, scalar: 1.1, startVelocity: 45 });
+  // Side cannons
+  confetti({ particleCount: 60, angle: 60, spread: 70, origin: { x: 0, y: 0.7 }, colors, startVelocity: 55 });
+  confetti({ particleCount: 60, angle: 120, spread: 70, origin: { x: 1, y: 0.7 }, colors, startVelocity: 55 });
+  // Second wave for extra delight
+  setTimeout(() => {
+    confetti({ particleCount: 80, spread: 120, origin: { y: 0.5 }, colors, scalar: 0.9 });
+  }, 250);
+}
+
+/* ============ MODAL ============ */
+const modalOverlay = document.getElementById('modal-overlay');
+const modal = document.getElementById('modal');
+const loadingModal = document.getElementById('loading-modal');
+const ringFg = document.getElementById('ring-fg');
+const loadingPct = document.getElementById('loading-pct');
+const loadingStatus = document.getElementById('loading-status');
+const loadingSub = document.getElementById('loading-sub');
+const modalResults = document.getElementById('modal-results');
+const modalTag = document.getElementById('modal-tag');
+const modalTitle = document.getElementById('modal-title');
+const modalSubtitle = document.getElementById('modal-subtitle');
+const learnMoreBtn = document.getElementById('learn-more');
+
+const RING_CIRC = 2 * Math.PI * 45;
+function setRing(p) { ringFg.style.strokeDashoffset = RING_CIRC * (1 - p / 100); }
+
+const LOADING_SUBS = {
+  1: 'AI · Neural analysis',
+  2: 'AI · Production',
+  3: 'Heritage AI',
+  4: '$ scanning…',
+  5: 'AI · Live',
+  6: 'NeuroFace-XL'
+};
+
+function showLoading(designId) {
+  const cfg = MODAL_CONFIG[designId];
+  loadingModal.className = 'loading-modal ' + cfg.v;
+  loadingModal.style.display = 'block';
+  modal.style.display = 'none';
+  setRing(0);
+  loadingPct.textContent = '0%';
+  loadingStatus.textContent = designId === '4' ? 'booting…' : 'Initializing';
+  loadingSub.textContent = LOADING_SUBS[designId] || '';
+  modalOverlay.classList.add('show');
+}
+
+const MODAL_CONFIG = {
+  1: { v: 'v1', tag: 'Analysis Complete', title: 'Decoding your <em>roots</em>', sub: 'Top 5 of 147 regions · sorted by probability', cta: 'Exploring your heritage →' },
+  2: { v: 'v2', tag: 'Scan complete', title: 'Reading top regions', sub: '5 of 147 regions · ranked by confidence', cta: 'Exploring further →' },
+  3: { v: 'v3', tag: 'Heritage Found', title: 'Beginning your story', sub: 'Your top 5 ancestral regions', cta: 'Exploring your heritage →' },
+  4: { v: 'v4', tag: 'scan_complete', title: 'output.log', sub: 'top_5 regions returned [147 total]', cta: '> exploring_more.exe' },
+  5: { v: 'v5', tag: 'Complete', title: 'Mapping your <em>origin</em>', sub: 'Top 5 regions · 147 surveyed', cta: 'Exploring your origins →' },
+  6: { v: 'v6', tag: 'Report Ready', title: 'Reading your heritage profile', sub: 'Premium analysis · top 5 of 147 regions', cta: 'Viewing the full heritage report →' }
+};
+
+function showResults(designId, results) {
+  const cfg = MODAL_CONFIG[designId];
+  modal.className = 'modal ' + cfg.v;
+  modalTag.innerHTML = cfg.tag;
+  modalTitle.innerHTML = cfg.title;
+  modalSubtitle.innerHTML = cfg.sub;
+  learnMoreBtn.innerHTML = cfg.cta;
+
+  modalResults.innerHTML = '';
+  results.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'result-row';
+    if (designId === '4') {
+      row.innerHTML = `
+        <span class="flag">${r.flag}</span>
+        <span class="country">[${String(i+1).padStart(2,'0')}] ${r.country.toLowerCase()}</span>
+        <div class="bar"><div class="bar-fill" style="--w:${r.pct}%"></div></div>
+        <span class="pct">${r.pct}%</span>
+      `;
+    } else {
+      row.innerHTML = `
+        <span class="flag">${r.flag}</span>
+        <span class="country">${r.country}</span>
+        <div class="bar"><div class="bar-fill" style="--w:${r.pct}%"></div></div>
+        <span class="pct">${r.pct}%</span>
+      `;
+    }
+    modalResults.appendChild(row);
+  });
+
+  // swap loading -> results, overlay stays open
+  loadingModal.style.display = 'none';
+  modal.style.display = 'block';
+  fireConfetti(designId);
+}
+
+function closeModal() {
+  modalOverlay.classList.remove('show');
+  setTimeout(() => {
+    loadingModal.style.display = 'none';
+    modal.style.display = 'none';
+  }, 350);
+}
+
+document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeModal));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+learnMoreBtn.addEventListener('click', () => {
+  learnMoreBtn.style.transform = 'scale(.97)';
+  setTimeout(() => learnMoreBtn.style.transform = '', 120);
+  const activeDesignId = document.querySelector('.design.active').dataset.design;
+  const colors = PALETTES[activeDesignId] || ['#fff'];
+
+  // Mega celebration burst
+  confetti({ particleCount: 200, spread: 130, origin: { y: 0.5 }, colors, scalar: 1.2, startVelocity: 55 });
+  // Side cannons
+  confetti({ particleCount: 80, angle: 60, spread: 80, origin: { x: 0, y: 0.8 }, colors, startVelocity: 65 });
+  confetti({ particleCount: 80, angle: 120, spread: 80, origin: { x: 1, y: 0.8 }, colors, startVelocity: 65 });
+  // Top rain
+  setTimeout(() => {
+    confetti({ particleCount: 60, spread: 180, origin: { y: 0, x: 0.3 }, colors, gravity: 1.2, startVelocity: 30 });
+    confetti({ particleCount: 60, spread: 180, origin: { y: 0, x: 0.7 }, colors, gravity: 1.2, startVelocity: 30 });
+  }, 200);
+  // Final wave
+  setTimeout(() => {
+    confetti({ particleCount: 100, spread: 100, origin: { y: 0.6 }, colors, scalar: 0.9 });
+  }, 450);
+});
+
+/* ============ SCANNER LOGIC ============ */
+function setupDesign(designEl) {
+  const designId = designEl.dataset.design;
+  const upload = designEl.querySelector('[data-upload]');
+  const scanBtn = designEl.querySelector('[data-scan]');
+
+  let scanning = false;
+
+  upload.addEventListener('click', () => {
+    upload.style.transform = 'scale(.98)';
+    setTimeout(() => upload.style.transform = '', 150);
+  });
+
+  scanBtn.addEventListener('click', () => {
+    if (scanning) return;
+    scanning = true;
+    scanBtn.disabled = true;
+
+    showLoading(designId);
+
+    const steps = designId === '4' ? TERMINAL_STEPS : STATUS_STEPS;
+    let p = 0;
+    let stepIdx = 0;
+
+    const tick = setInterval(() => {
+      p += Math.random() * 6 + 2;
+      if (p >= 100) {
+        p = 100;
+        clearInterval(tick);
+        finalize();
+      }
+      const next = Math.min(steps.length - 1, Math.floor(p / 17));
+      if (next !== stepIdx) {
+        stepIdx = next;
+        loadingStatus.textContent = steps[stepIdx];
+      }
+      setRing(p);
+      if (designId === '4') {
+        loadingPct.textContent = String(Math.floor(p)).padStart(2,'0') + '%';
+      } else {
+        loadingPct.textContent = Math.floor(p) + '%';
+      }
+    }, 130);
+
+    function finalize() {
+      loadingStatus.textContent = designId === '4' ? 'complete' : 'Complete';
+      const pool = RESULT_POOLS[Math.floor(Math.random() * RESULT_POOLS.length)];
+      setTimeout(() => {
+        showResults(designId, pool);
+        scanning = false;
+        scanBtn.disabled = false;
+      }, 400);
+    }
+  });
+}
+
+document.querySelectorAll('.design').forEach(setupDesign);
+</script>
+
+</body>
+</html>
